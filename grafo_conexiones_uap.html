@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grafo de Conexiones - Programas de Ingeniería Inversa UAP</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.2/dist/vis-network.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #1a1a1a;
+            color: #ffffff;
+        }
+        h1 {
+            text-align: center;
+            color: #4CAF50;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        #network {
+            width: 100%;
+            height: 800px;
+            border: 2px solid #333;
+            background-color: #0a0a0a;
+        }
+        .legend {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #2a2a2a;
+            border-radius: 5px;
+        }
+        .legend-item {
+            display: inline-block;
+            margin-right: 20px;
+            margin-bottom: 10px;
+        }
+        .legend-color {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 5px;
+            vertical-align: middle;
+        }
+        .controls {
+            text-align: center;
+            margin-top: 15px;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .info-panel {
+            position: fixed;
+            top: 100px;
+            right: 20px;
+            width: 300px;
+            background-color: #2a2a2a;
+            padding: 15px;
+            border-radius: 5px;
+            border: 2px solid #4CAF50;
+            display: none;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        .info-panel h3 {
+            margin-top: 0;
+            color: #4CAF50;
+        }
+        .close-btn {
+            float: right;
+            cursor: pointer;
+            color: #ff5555;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>Red de Conexiones: Programas de Ingeniería Inversa UAP</h1>
+    <div class="subtitle">Basado en el documento de James Lacatski y Lockheed Martin</div>
+    
+    <div id="network"></div>
+    
+    <div class="controls">
+        <button onclick="fitNetwork()">Ajustar Vista</button>
+        <button onclick="resetPhysics()">Reorganizar</button>
+        <button onclick="togglePhysics()">Pausar/Reanudar</button>
+    </div>
+    
+    <div class="legend">
+        <div class="legend-item">
+            <span class="legend-color" style="background-color: #ff6b6b;"></span>
+            <span>Personas Clave</span>
+        </div>
+        <div class="legend-item">
+            <span class="legend-color" style="background-color: #4ecdc4;"></span>
+            <span>Agencias Gubernamentales</span>
+        </div>
+        <div class="legend-item">
+            <span class="legend-color" style="background-color: #ffe66d;"></span>
+            <span>Programas Secretos</span>
+        </div>
+        <div class="legend-item">
+            <span class="legend-color" style="background-color: #95e1d3;"></span>
+            <span>Empresas/Contratistas</span>
+        </div>
+        <div class="legend-item">
+            <span class="legend-color" style="background-color: #f38181;"></span>
+            <span>Instalaciones</span>
+        </div>
+        <div class="legend-item">
+            <span class="legend-color" style="background-color: #aa96da;"></span>
+            <span>Eventos/Incidentes</span>
+        </div>
+        <div class="legend-item">
+            <span class="legend-color" style="background-color: #fcbad3;"></span>
+            <span>Laboratorios</span>
+        </div>
+    </div>
+    
+    <div id="info-panel" class="info-panel">
+        <span class="close-btn" onclick="closeInfo()">✖</span>
+        <h3 id="info-title"></h3>
+        <div id="info-content"></div>
+    </div>
+
+    <script>
+        // Definir nodos (entidades)
+        const nodes = new vis.DataSet([
+            // Personas Clave
+            {id: 1, label: 'James Lacatski', group: 'persona', title: 'Científico, director de AAWSAP'},
+            {id: 2, label: 'Robert Bigelow', group: 'persona', title: 'Empresario, fundador de BAASS'},
+            {id: 3, label: 'Harry Reid', group: 'persona', title: 'Senador, impulsor de AAWSAP'},
+            {id: 4, label: 'George Knapp', group: 'persona', title: 'Periodista, testigo congressional'},
+            {id: 5, label: 'David Grusch', group: 'persona', title: 'Oficial de inteligencia, whistleblower'},
+            {id: 6, label: 'Eric Davis', group: 'persona', title: 'Astrofísico, científico AAWSAP'},
+            {id: 7, label: 'Thomas Wilson', group: 'persona', title: 'Almirante, Memo Wilson-Davis'},
+            {id: 8, label: 'Luis Elizondo', group: 'persona', title: 'Ex oficial Pentagon, autor "Imminent"'},
+            {id: 9, label: 'Colm Kelleher', group: 'persona', title: 'Científico AAWSAP, coautor'},
+            {id: 10, label: 'Christopher Mellon', group: 'persona', title: 'Ex Subsecretario de Defensa'},
+            {id: 11, label: 'Ben Rich', group: 'persona', title: 'Director Skunk Works (1975-1991)'},
+            {id: 12, label: 'Edgar Fouché', group: 'persona', title: 'Exoficial, testigo TR-3B'},
+            {id: 13, label: 'David Fravor', group: 'persona', title: 'Comandante Marina, testigo Tic Tac'},
+            {id: 14, label: 'Ryan Graves', group: 'persona', title: 'Piloto Marina, testigo UAP'},
+            {id: 15, label: 'Katherine Austin Fitts', group: 'persona', title: 'Analista fondos federales'},
+            {id: 16, label: 'Dan Farah', group: 'persona', title: 'Director "Age of Disclosure"'},
+            {id: 17, label: 'Steven Greer', group: 'persona', title: 'Investigador UAP'},
+            {id: 18, label: 'Ross Coulthart', group: 'persona', title: 'Periodista investigador'},
+            {id: 19, label: 'Richard Dolan', group: 'persona', title: 'Historiador UAP'},
+            
+            // Agencias Gubernamentales
+            {id: 20, label: 'DIA', group: 'agencia', title: 'Agencia de Inteligencia de Defensa'},
+            {id: 21, label: 'Departamento\nde Defensa', group: 'agencia', title: 'Pentágono'},
+            {id: 22, label: 'Dept. Seguridad\nNacional', group: 'agencia', title: 'DHS'},
+            {id: 23, label: 'AARO', group: 'agencia', title: 'Oficina Resolución Anomalías'},
+            {id: 24, label: 'Congreso\nEE.UU.', group: 'agencia', title: 'Audiencias UAP'},
+            {id: 25, label: 'CIA', group: 'agencia', title: 'Agencia Central de Inteligencia'},
+            {id: 26, label: 'NRO', group: 'agencia', title: 'National Reconnaissance Office'},
+            {id: 27, label: 'NSA', group: 'agencia', title: 'Agencia de Seguridad Nacional'},
+            
+            // Programas Secretos
+            {id: 30, label: 'AAWSAP', group: 'programa', title: 'Advanced Aerospace Weapon System Applications Program (2007-2010)'},
+            {id: 31, label: 'Kona Blue', group: 'programa', title: 'Programa propuesto de ingeniería inversa'},
+            {id: 32, label: 'AATIP', group: 'programa', title: 'Advanced Aerospace Threat Identification Program'},
+            
+            // Empresas
+            {id: 40, label: 'Lockheed Martin', group: 'empresa', title: 'Principal contratista defensa'},
+            {id: 41, label: 'Skunk Works', group: 'empresa', title: 'División desarrollo avanzado Lockheed'},
+            {id: 42, label: 'BAASS', group: 'empresa', title: 'Bigelow Aerospace Advanced Space Studies'},
+            {id: 43, label: 'Boeing', group: 'empresa', title: 'Contratista aeroespacial'},
+            
+            // Instalaciones
+            {id: 50, label: 'Skinwalker Ranch', group: 'instalacion', title: 'Utah, fenómenos paranormales'},
+            {id: 51, label: 'Wright-Patterson\nAFB', group: 'instalacion', title: 'Ohio, almacenamiento materiales'},
+            {id: 52, label: 'Area 51\nGroom Lake', group: 'instalacion', title: 'Nevada, pruebas secretas'},
+            {id: 53, label: 'Edwards AFB', group: 'instalacion', title: 'California, base militar'},
+            {id: 54, label: 'Tonopah\nArea 52', group: 'instalacion', title: 'Nevada, pruebas prototipos'},
+            {id: 55, label: 'Plant 42', group: 'instalacion', title: 'Palmdale, producción Lockheed'},
+            
+            // Laboratorios
+            {id: 60, label: 'Sandia National\nLaboratories', group: 'laboratorio', title: 'Sistemas propulsión exótica'},
+            {id: 61, label: 'Los Alamos', group: 'laboratorio', title: 'Laboratorio nacional'},
+            {id: 62, label: 'Oak Ridge', group: 'laboratorio', title: 'Laboratorio nacional'},
+            {id: 63, label: 'Lawrence\nLivermore', group: 'laboratorio', title: 'Laboratorio nacional'},
+            
+            // Eventos/Incidentes
+            {id: 70, label: 'Tic Tac\n(2004)', group: 'evento', title: 'Encuentro USS Nimitz'},
+            {id: 71, label: 'Memo\nWilson-Davis', group: 'evento', title: 'Documento controvertido 2002'},
+            {id: 72, label: 'TR-3B', group: 'evento', title: 'Aeronave triangular antigravitatoria'},
+            {id: 73, label: 'Audiencia\nCongreso 2023', group: 'evento', title: 'Testimonio Grusch'},
+            {id: 74, label: 'Audiencia\nCongreso 2025', group: 'evento', title: 'Testimonio Knapp, Davis'},
+        ]);
+
+        // Definir conexiones (edges)
+        const edges = new vis.DataSet([
+            // Lacatski conexiones centrales
+            {from: 1, to: 30, label: 'Director', arrows: 'to'},
+            {from: 1, to: 20, label: 'Trabajó en', arrows: 'to'},
+            {from: 1, to: 2, label: 'Colaboró', arrows: 'to'},
+            {from: 1, to: 3, label: 'Trabajó con', arrows: 'to'},
+            {from: 1, to: 9, label: 'Coautor', arrows: 'to'},
+            {from: 1, to: 31, label: 'Diseñó', arrows: 'to'},
+            {from: 1, to: 50, label: 'Investigó', arrows: 'to'},
+            {from: 1, to: 51, label: 'Mencionó materiales', arrows: 'to'},
+            {from: 1, to: 24, label: 'Testimonió', arrows: 'to'},
+            
+            // Robert Bigelow
+            {from: 2, to: 42, label: 'Fundador', arrows: 'to'},
+            {from: 2, to: 30, label: 'Financió/Gestionó', arrows: 'to'},
+            {from: 2, to: 40, label: 'Negociación', arrows: 'to'},
+            {from: 2, to: 3, label: 'Trabajó con', arrows: 'to'},
+            
+            // Harry Reid
+            {from: 3, to: 30, label: 'Impulsó', arrows: 'to'},
+            {from: 3, to: 24, label: 'Senador', arrows: 'to'},
+            
+            // George Knapp
+            {from: 4, to: 24, label: 'Testificó 2025', arrows: 'to'},
+            {from: 4, to: 1, label: 'Reveló info de', arrows: 'to'},
+            {from: 4, to: 31, label: 'Reveló detalles', arrows: 'to'},
+            {from: 4, to: 40, label: 'Expuso', arrows: 'to'},
+            
+            // David Grusch
+            {from: 5, to: 24, label: 'Testificó 2023', arrows: 'to'},
+            {from: 5, to: 73, label: 'Protagonista', arrows: 'to'},
+            {from: 5, to: 40, label: 'Mencionó', arrows: 'to'},
+            {from: 5, to: 21, label: 'Whistleblower', arrows: 'to'},
+            
+            // Eric Davis
+            {from: 6, to: 30, label: 'Científico jefe', arrows: 'to'},
+            {from: 6, to: 71, label: 'Participante', arrows: 'to'},
+            {from: 6, to: 7, label: 'Conversación', arrows: 'to'},
+            {from: 6, to: 24, label: 'Testificó 2025', arrows: 'to'},
+            {from: 6, to: 74, label: 'Participó', arrows: 'to'},
+            {from: 6, to: 42, label: 'Trabajó con', arrows: 'to'},
+            
+            // Thomas Wilson
+            {from: 7, to: 71, label: 'Protagonista', arrows: 'to'},
+            {from: 7, to: 40, label: 'Investigó', arrows: 'to'},
+            
+            // Luis Elizondo
+            {from: 8, to: 32, label: 'Director', arrows: 'to'},
+            {from: 8, to: 21, label: 'Ex-oficial', arrows: 'to'},
+            {from: 8, to: 24, label: 'Testificó', arrows: 'to'},
+            
+            // Pilotos Tic Tac
+            {from: 13, to: 70, label: 'Testigo', arrows: 'to'},
+            {from: 14, to: 70, label: 'Testigo', arrows: 'to'},
+            {from: 13, to: 24, label: 'Testificó', arrows: 'to'},
+            {from: 14, to: 24, label: 'Testificó', arrows: 'to'},
+            
+            // Christopher Mellon
+            {from: 10, to: 21, label: 'Ex-Subsecretario', arrows: 'to'},
+            {from: 10, to: 24, label: 'Asesor', arrows: 'to'},
+            
+            // Ben Rich y Skunk Works
+            {from: 11, to: 41, label: 'Director', arrows: 'to'},
+            {from: 11, to: 40, label: 'Parte de', arrows: 'to'},
+            
+            // Edgar Fouché
+            {from: 12, to: 72, label: 'Testigo', arrows: 'to'},
+            {from: 12, to: 40, label: 'Declaró sobre', arrows: 'to'},
+            
+            // Investigadores
+            {from: 17, to: 40, label: 'Investigó', arrows: 'to'},
+            {from: 18, to: 40, label: 'Investigó', arrows: 'to'},
+            {from: 19, to: 40, label: 'Investigó', arrows: 'to'},
+            
+            // AAWSAP conexiones
+            {from: 30, to: 20, label: 'Operado por', arrows: 'to'},
+            {from: 30, to: 42, label: 'Gestionado por', arrows: 'to'},
+            {from: 30, to: 50, label: 'Investigó', arrows: 'to'},
+            {from: 30, to: 31, label: 'Precedió', arrows: 'to'},
+            
+            // Kona Blue
+            {from: 31, to: 22, label: 'Propuesto a', arrows: 'to'},
+            {from: 31, to: 9, label: 'Diseñado por', arrows: 'to'},
+            
+            // Lockheed Martin conexiones centrales
+            {from: 40, to: 41, label: 'División', arrows: 'to'},
+            {from: 40, to: 21, label: 'Contratista', arrows: 'to'},
+            {from: 40, to: 60, label: 'Gestionó', arrows: 'to'},
+            {from: 40, to: 51, label: 'Materiales en', arrows: 'to'},
+            {from: 40, to: 55, label: 'Opera', arrows: 'to'},
+            
+            // Skunk Works
+            {from: 41, to: 52, label: 'Opera en', arrows: 'to'},
+            {from: 41, to: 53, label: 'Opera en', arrows: 'to'},
+            {from: 41, to: 54, label: 'Opera en', arrows: 'to'},
+            {from: 41, to: 72, label: 'Desarrolló', arrows: 'to'},
+            {from: 41, to: 70, label: 'Vinculado a', arrows: 'to'},
+            
+            // TR-3B conexiones
+            {from: 72, to: 43, label: 'Co-desarrollado', arrows: 'to'},
+            {from: 72, to: 60, label: 'Soporte', arrows: 'to'},
+            {from: 72, to: 26, label: 'Involucrado', arrows: 'to'},
+            
+            // Laboratorios FFRDCs
+            {from: 60, to: 21, label: 'Contrato DOE', arrows: 'to'},
+            {from: 61, to: 21, label: 'Contrato DOE', arrows: 'to'},
+            {from: 62, to: 21, label: 'Contrato DOE', arrows: 'to'},
+            {from: 63, to: 21, label: 'Contrato DOE', arrows: 'to'},
+            
+            // Agencias inteligencia
+            {from: 25, to: 21, label: 'Parte de', arrows: 'to'},
+            {from: 26, to: 21, label: 'Parte de', arrows: 'to'},
+            {from: 27, to: 21, label: 'Parte de', arrows: 'to'},
+            
+            // AARO
+            {from: 23, to: 21, label: 'Oficina de', arrows: 'to'},
+            {from: 23, to: 31, label: 'Reveló info', arrows: 'to'},
+            
+            // Audiencias
+            {from: 73, to: 24, label: 'Evento de', arrows: 'to'},
+            {from: 74, to: 24, label: 'Evento de', arrows: 'to'},
+        ]);
+
+        // Configuración de grupos de colores
+        const groups = {
+            persona: {
+                color: {background: '#ff6b6b', border: '#c92a2a'},
+                font: {color: '#ffffff'}
+            },
+            agencia: {
+                color: {background: '#4ecdc4', border: '#0a8a82'},
+                font: {color: '#000000'}
+            },
+            programa: {
+                color: {background: '#ffe66d', border: '#ffd43b'},
+                font: {color: '#000000'}
+            },
+            empresa: {
+                color: {background: '#95e1d3', border: '#38b2ac'},
+                font: {color: '#000000'}
+            },
+            instalacion: {
+                color: {background: '#f38181', border: '#e03131'},
+                font: {color: '#ffffff'}
+            },
+            evento: {
+                color: {background: '#aa96da', border: '#7950f2'},
+                font: {color: '#ffffff'}
+            },
+            laboratorio: {
+                color: {background: '#fcbad3', border: '#f06595'},
+                font: {color: '#000000'}
+            }
+        };
+
+        // Configuración de la visualización
+        const container = document.getElementById('network');
+        const data = {nodes: nodes, edges: edges};
+        const options = {
+            nodes: {
+                shape: 'box',
+                margin: 10,
+                widthConstraint: {maximum: 150},
+                font: {size: 12, face: 'Arial'},
+                borderWidth: 2,
+                shadow: true
+            },
+            edges: {
+                width: 2,
+                color: {color: '#666666', highlight: '#4CAF50'},
+                smooth: {type: 'continuous'},
+                font: {size: 10, color: '#aaaaaa', face: 'Arial'},
+                arrows: {
+                    to: {enabled: true, scaleFactor: 0.5}
+                }
+            },
+            groups: groups,
+            physics: {
+                barnesHut: {
+                    gravitationalConstant: -8000,
+                    centralGravity: 0.3,
+                    springLength: 150,
+                    springConstant: 0.04,
+                    damping: 0.09,
+                    avoidOverlap: 0.5
+                },
+                maxVelocity: 50,
+                minVelocity: 0.1,
+                solver: 'barnesHut',
+                stabilization: {
+                    enabled: true,
+                    iterations: 1000,
+                    updateInterval: 25
+                }
+            },
+            interaction: {
+                hover: true,
+                tooltipDelay: 100,
+                navigationButtons: true,
+                keyboard: true
+            }
+        };
+
+        const network = new vis.Network(container, data, options);
+
+        // Información detallada de entidades
+        const entityInfo = {
+            1: {title: 'James T. Lacatski', content: 'Científico con doctorado en ingeniería. Director del programa AAWSAP (2007-2010). Reveló en 2011 que EE.UU. posee una nave de origen desconocido. Autor de "Skinwalkers at the Pentagon".'},
+            2: {title: 'Robert Bigelow', content: 'Empresario aeroespacial, fundador de BAASS. Gestionó el programa AAWSAP. Negoció con Lockheed Martin para transferencia de materiales exóticos.'},
+            30: {title: 'AAWSAP', content: 'Advanced Aerospace Weapon System Applications Program (2007-2010). Programa secreto de la DIA para investigar UAPs. Produjo más de 100 reportes técnicos.'},
+            40: {title: 'Lockheed Martin', content: 'Principal contratista de defensa. Señalada como custodio de tecnología recuperada. No sujeta a Ley de Libertad de Información.'},
+            41: {title: 'Skunk Works', content: 'División de desarrollo avanzado de Lockheed Martin. Desarrolló U-2, SR-71, F-117. Acusada de ingeniería inversa de UAPs y desarrollo del TR-3B.'},
+            70: {title: 'Incidente Tic Tac (2004)', content: 'Encuentro UAP frente al USS Nimitz. Objeto con capacidades de propulsión inexplicables. Algunos sugieren era tecnología de Skunk Works.'},
+            72: {title: 'TR-3B', content: 'Supuesta aeronave triangular con propulsión antigravitatoria. Atribuida a Lockheed/Boeing. Operativa desde 1994 según testigos.'}
+        };
+
+        // Event listeners
+        network.on('click', function(params) {
+            if (params.nodes.length > 0) {
+                const nodeId = params.nodes[0];
+                const node = nodes.get(nodeId);
+                showInfo(nodeId, node);
+            }
+        });
+
+        function showInfo(id, node) {
+            const panel = document.getElementById('info-panel');
+            const title = document.getElementById('info-title');
+            const content = document.getElementById('info-content');
+            
+            title.textContent = node.label.replace(/\n/g, ' ');
+            
+            if (entityInfo[id]) {
+                content.textContent = entityInfo[id].content;
+            } else {
+                content.textContent = node.title || 'Sin información adicional disponible.';
+            }
+            
+            panel.style.display = 'block';
+        }
+
+        function closeInfo() {
+            document.getElementById('info-panel').style.display = 'none';
+        }
+
+        function fitNetwork() {
+            network.fit();
+        }
+
+        function resetPhysics() {
+            network.setOptions({physics: {enabled: true}});
+            setTimeout(() => {
+                network.stabilize();
+            }, 100);
+        }
+
+        let physicsEnabled = true;
+        function togglePhysics() {
+            physicsEnabled = !physicsEnabled;
+            network.setOptions({physics: {enabled: physicsEnabled}});
+        }
+    </script>
+</body>
+</html>
